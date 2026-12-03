@@ -125,6 +125,8 @@ shops.forEach(s=>{s.friends=s.friends||[];s.visits=s.visits||[]});
 const friendNames=()=>[...new Set(shops.flatMap(s=>s.friends.map(f=>f.name)))].sort();
 const friendLine=s=>s.friends.length?'👥 '+s.friends.map(f=>esc(f.name)).join('・'):'';
 const near=(a,b)=>Math.abs(a.lat-b.lat)<0.0015&&Math.abs(a.lng-b.lng)<0.0015;
+// 同じ店の判定: 約150m以内、または同名で約1km以内（同名の別店舗は別の店として扱う）
+const dupOf=(lat,lng,name)=>shops.find(t=>near(t,{lat,lng})||(t.name===name&&Math.abs(t.lat-lat)<0.01&&Math.abs(t.lng-lng)<0.01));
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(shops))}catch(e){}};
 
 const avg=s=>{const r=s.visits.map(v=>+v.rating).filter(Boolean);return r.length?r.reduce((a,b)=>a+b,0)/r.length:0};
@@ -364,11 +366,15 @@ function parseCoord(u){
 }
 $('#a-url').addEventListener('input',e=>{const c=parseCoord(e.target.value);if(c){$('#a-lat').value=c.lat;$('#a-lng').value=c.lng}});
 $('#a-gps').addEventListener('click',()=>{try{navigator.geolocation.getCurrentPosition(p=>{$('#a-lat').value=p.coords.latitude.toFixed(5);$('#a-lng').value=p.coords.longitude.toFixed(5)},()=>alert2('現在地を取得できませんでした。座標を直接入力してください。'))}catch(e){alert2('この環境では現在地を使えません。座標を入力してください。')}});
+let dupWarned='';
 function alert2(m){const b=$('#a-save');const o=b.textContent;b.textContent=m;setTimeout(()=>b.textContent=o,2500)}
 $('#a-save').addEventListener('click',()=>{
   const name=$('#a-name').value.trim(),lat=parseFloat($('#a-lat').value),lng=parseFloat($('#a-lng').value);
   if(!name){alert2('店名を入力してください');return}
   if(isNaN(lat)||isNaN(lng)){alert2('座標が必要です（URLを貼るか緯度・経度を入力）');return}
+  const key=name+'|'+lat+'|'+lng,d=dupOf(lat,lng,name);
+  if(d&&dupWarned!==key){dupWarned=key;alert2('近くに「'+d.name+'」が登録済みです。別の店ならもう一度押してください');return}
+  dupWarned='';
   const s={id:uid(),name,area:$('#a-area').value.trim(),lat,lng,genre:$('#a-genre').value,status:$('#a-status').value,rec:$('#a-rec').checked,visits:[],friends:[]};
   shops.push(s);save();
   ['#a-name','#a-area','#a-url','#a-lat','#a-lng'].forEach(x=>$(x).value='');$('#a-rec').checked=false;
@@ -392,7 +398,7 @@ $('#v-data').addEventListener('click',e=>{
     try{const a=JSON.parse($('#f-imp-j').value);if(!Array.isArray(a))throw 0;
       let n=0;
       a.filter(x=>x&&x.name&&!x.sample&&((x.visits&&x.visits.length)||x.status==='visited')).forEach(x=>{
-        let s=shops.find(t=>t.name===x.name||near(t,{lat:+x.lat,lng:+x.lng}));
+        let s=dupOf(+x.lat,+x.lng,x.name);
         if(!s){const lat=+x.lat,lng=+x.lng;if(isNaN(lat)||isNaN(lng))return;
           s={id:uid(),name:x.name,area:x.area||'',lat,lng,genre:x.genre||'その他',status:'want',rec:false,visits:[],friends:[]};shops.push(s)}
         const v=(x.visits||[]).slice().sort((p,q)=>(q.d||'').localeCompare(p.d||''))[0]||{};
