@@ -354,7 +354,7 @@ document.addEventListener('click',e=>{
   const av=t.closest('[data-addvisit]');if(av){
     const s=shops.find(x=>x.id===av.dataset.addvisit);
     s.visits.push({d:$('#v-d').value||today(),menu:$('#v-m').value.trim(),rating:+$('#v-r').value,memo:$('#v-n').value.trim()});
-    s.status='visited';save();openDetail(s.id);refresh();return}
+    s.status='visited';save();backToMap('「'+s.name+'」の訪問を記録しました');return}
   const mv=t.closest('[data-move]');if(mv){
     const s=shops.find(x=>x.id===mv.dataset.move);
     startPick('「'+s.name+'」の正しい位置を、地図をタップして決めてください',(lat,lng)=>{
@@ -365,7 +365,7 @@ document.addEventListener('click',e=>{
     if(!n){$('#f-n').focus();return}
     s.friends=s.friends.filter(f=>f.name!==n);
     s.friends.push({name:n,memo:$('#f-m').value.trim(),rating:+$('#f-r').value});
-    save();openDetail(s.id);refresh();return}
+    save();backToMap(n+'さんの記録を追加しました');return}
   const df=t.closest('[data-delfriend]');if(df){e.preventDefault();
     const [id,i]=df.dataset.delfriend.split('|');const s=shops.find(x=>x.id===id);s.friends.splice(+i,1);save();openDetail(id);refresh();return}
   const d=t.closest('[data-del]');if(d){
@@ -415,6 +415,7 @@ function addShop(force){
   ['#a-name','#a-area','#a-url','#a-lat','#a-lng'].forEach(x=>$(x).value='');$('#a-rec').checked=false;
   sel=null;go('map');refresh();toast('「'+s.name+'」を追加しました');
 }
+function backToMap(msg){closeModal();sel=null;$('#card').classList.remove('on');go('map');refresh();toast(msg)}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
 
 // data tab buttons (delegated, since the tab is re-rendered)
