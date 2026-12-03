@@ -66,6 +66,7 @@ h2{font-size:15px;margin:14px 0 6px}
   <main>
     <section id="v-map" class="on">
       <div class="chips" id="mapchips"></div>
+      <div id="pickbar" style="display:none;position:absolute;top:50px;left:10px;right:60px;z-index:4;background:#1f6feb;color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;justify-content:space-between;align-items:center;gap:8px"><span id="picktxt"></span><button class="chip" id="pickcancel">キャンセル</button></div>
       <div id="lmap"></div>
       <svg id="svg"></svg>
       <div class="zoom"><button data-z="1.5">＋</button><button data-z="0.67">－</button><button data-z="fit">◎</button><button data-z="gps">📍</button></div>
@@ -91,11 +92,14 @@ h2{font-size:15px;margin:14px 0 6px}
       <input id="a-url" placeholder="https://www.google.com/maps/...@35.01,135.58 など">
       <div style="display:flex;gap:8px"><div style="flex:1"><label>緯度</label><input id="a-lat" inputmode="decimal"></div><div style="flex:1"><label>経度</label><input id="a-lng" inputmode="decimal"></div></div>
       <label><input type="checkbox" id="a-rec" style="width:auto;margin:0 6px 0 0">オススメ店にする</label>
-      <div class="btns"><button class="btn" id="a-save">追加する</button><button class="btn g" id="a-gps">📍 現在地を入れる</button></div>
-      <p class="note">PCのGoogleマップで店を開き、アドレスバーのURL（@35.01…,135.58…の部分）を貼ると座標が自動で入ります。スマホの短縮URL（maps.app.goo.gl）は座標を読めないので、長いURLか座標を直接入力してください。</p>
+      <div class="btns"><button class="btn g" id="a-pick">🗺 地図で位置を選ぶ</button><button class="btn g" id="a-gps">📍 現在地を入れる</button></div>
+      <div class="btns"><button class="btn" id="a-save">追加する</button></div>
+      <div id="a-msg" style="color:#b00;font-size:13px;margin-top:10px;line-height:1.5"></div>
+      <p class="note">いちばん正確なのは、PCのGoogleマップで店の赤いピンを右クリックし、一番上に出る数字（35.01…, 135.58…）をクリックしてコピーして、上の欄に貼る方法です。アドレスバーのURLも貼れますが、画面の中心の座標が入ってずれることがあります。スマホの短縮URL（maps.app.goo.gl）は読めません。入った後は「地図で位置を選ぶ」で微調整もできます。</p>
     </section>
     <section id="v-data"></section>
     <div class="modal" id="modal"><div id="mbody"></div></div>
+    <div id="toast" style="display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:14px;background:#2b211c;color:#fff;border-radius:99px;padding:8px 16px;font-size:13px;z-index:20;white-space:nowrap"></div>
   </main>
   <nav id="nav">
     <button data-v="map" class="on"><b>🗺</b>マップ</button>
@@ -158,16 +162,34 @@ function initL(){
   lmap=L.map('lmap',{zoomControl:false}).setView([35.0,135.6],11);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(lmap);
   layer=L.layerGroup().addTo(lmap);
-  lmap.on('click',()=>{sel=null;$('#card').classList.remove('on');drawMap()});
+  lmap.on('click',e=>{
+    if(pick){const f=pick;endPick();f(e.latlng.lat,e.latlng.lng);return}
+    sel=null;$('#card').classList.remove('on');drawMap()});
+  lmap.on('zoomend',()=>drawL());
 }
+/* 地図をタップして位置を決めるモード */
+let pick=null;
+function startPick(text,cb){
+  if(!lmap){alert('この環境では地図で位置を選べません');return}
+  pick=cb;$('#picktxt').textContent=text;$('#pickbar').style.display='flex';closeModal();go('map');
+}
+function endPick(){pick=null;$('#pickbar').style.display='none'}
 function drawL(){
   layer.clearLayers();
-  filtered().forEach(s=>{
+  // ラベルの重なり回避: 優先度の高い店から順にラベルを置き、重なる店はラベルを省略
+  const placed=[];
+  const list=filtered().slice().sort((a,b)=>((sel===b.id)-(sel===a.id))||(b.rec-a.rec)||(b.friends.length-a.friends.length));
+  list.forEach(s=>{
     const on=sel===s.id,fill=isVisited(s)?'#d9381e':'#8f8f8f',sz=on?34:28;
+    const label=s.name.length>9?s.name.slice(0,9)+'…':s.name;
+    const pt=lmap.latLngToContainerPoint([s.lat,s.lng]);
+    const w=label.length*11+12,rect={x0:pt.x-w/2,x1:pt.x+w/2,y0:pt.y+sz/2-4,y1:pt.y+sz/2+14};
+    const hit=placed.some(r=>rect.x0<r.x1&&rect.x1>r.x0&&rect.y0<r.y1&&rect.y1>r.y0);
+    if(!hit)placed.push(rect);
     const html=`<div style="position:relative;width:${sz}px;height:${sz}px"><div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${fill};border:${s.rec?'4px solid #e0a100':'2.5px solid #fff'};box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:700 12px/${sz-8}px sans-serif;text-align:center;box-sizing:border-box">${s.rec?'★':(s.visits.length||'')}</div>${s.friends.length?`<div style="position:absolute;right:-6px;top:-6px;width:18px;height:18px;border-radius:50%;background:#1f6feb;border:2px solid #fff;color:#fff;font:700 10px/14px sans-serif;text-align:center">${s.friends.length}</div>`:''}</div>`;
     const m=L.marker([s.lat,s.lng],{icon:L.divIcon({html,className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})}).addTo(layer);
-    m.bindTooltip(s.name.length>9?s.name.slice(0,9)+'…':s.name,{permanent:true,direction:'bottom',offset:[0,sz/2-4],className:'ltip'});
-    m.on('click',ev=>{L.DomEvent.stopPropagation(ev);sel=s.id;showCard();drawL()});
+    if(!hit)m.bindTooltip(label,{permanent:true,direction:'bottom',offset:[0,sz/2-4],className:'ltip'});
+    m.on('click',ev=>{if(pick)return;L.DomEvent.stopPropagation(ev);sel=s.id;showCard();drawL()});
   });
 }
 function fitL(){
@@ -306,7 +328,7 @@ function openDetail(id){
   const vs=s.visits.slice().sort((a,b)=>b.d.localeCompare(a.d));
   $('#mbody').innerHTML=`<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-size:18px">${esc(s.name)}</h2><button class="btn g" data-close>✕</button></div>
   <div class="sub">${esc(s.area)}・${esc(s.genre)}　<span class="stars">${stars(avg(s))}</span></div>
-  <div class="btns"><button class="btn ${s.rec?'':'g'}" data-rec="${s.id}">${s.rec?'⭐ オススメ中':'☆ オススメにする'}</button><a class="btn g" style="text-decoration:none" href="${gm(s)}" target="_blank" rel="noopener">Googleマップ</a></div>
+  <div class="btns"><button class="btn ${s.rec?'':'g'}" data-rec="${s.id}">${s.rec?'⭐ オススメ中':'☆ オススメにする'}</button><button class="btn g" data-move="${s.id}">📍 場所を修正</button><a class="btn g" style="text-decoration:none" href="${gm(s)}" target="_blank" rel="noopener">Googleマップ</a></div>
   <h2>👥 友達が行った</h2>${s.friends.length?s.friends.map((f,i)=>`<div class="vis" style="border-color:#1f6feb"><b>${esc(f.name)}</b> <span class="stars">${stars(+f.rating)}</span> <a href="#" data-delfriend="${s.id}|${i}" style="float:right;color:#b00;font-size:12px;text-decoration:none">削除</a>${f.memo?'<br><span class="sub">'+esc(f.memo)+'</span>':''}</div>`).join(''):'<p class="note">まだ友達の記録がありません。</p>'}
   <div style="display:flex;gap:6px"><input id="f-n" list="f-list" placeholder="友達の名前" style="flex:1"><select id="f-r" style="width:92px"><option value="0">評価なし</option><option value="5">★5</option><option value="4">★4</option><option value="3">★3</option><option value="2">★2</option><option value="1">★1</option></select></div><datalist id="f-list">${friendNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
   <input id="f-m" placeholder="友達の感想・食べたメニュー（任意）"><button class="btn g" data-addfriend="${s.id}">友達が行ったと記録</button>
@@ -333,6 +355,11 @@ document.addEventListener('click',e=>{
     const s=shops.find(x=>x.id===av.dataset.addvisit);
     s.visits.push({d:$('#v-d').value||today(),menu:$('#v-m').value.trim(),rating:+$('#v-r').value,memo:$('#v-n').value.trim()});
     s.status='visited';save();openDetail(s.id);refresh();return}
+  const mv=t.closest('[data-move]');if(mv){
+    const s=shops.find(x=>x.id===mv.dataset.move);
+    startPick('「'+s.name+'」の正しい位置を、地図をタップして決めてください',(lat,lng)=>{
+      s.lat=lat;s.lng=lng;save();sel=s.id;refresh();showCard();if(lmap)lmap.setView([lat,lng],Math.max(lmap.getZoom(),16))});
+    return}
   const af=t.closest('[data-addfriend]');if(af){
     const s=shops.find(x=>x.id===af.dataset.addfriend),n=$('#f-n').value.trim();
     if(!n){$('#f-n').focus();return}
@@ -361,26 +388,34 @@ $('#a-genre').innerHTML=GENRES.map(g=>`<option>${g}</option>`).join('');
 
 // add form
 function parseCoord(u){
-  let m=u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||u.match(/[?&](?:q|ll|query)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/)||u.match(/^\s*(-?\d+\.\d+)\s*[,，\s]\s*(-?\d+\.\d+)\s*$/);
+  // !3d!4d は店そのものの位置、@ は画面の中心（店とずれることがある）なので !3d!4d を優先
+  let m=u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||u.match(/[?&](?:q|ll|query)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/)||u.match(/^\s*(-?\d+\.\d+)\s*[,，\s]\s*(-?\d+\.\d+)\s*$/);
   return m?{lat:+m[1],lng:+m[2]}:null;
 }
 $('#a-url').addEventListener('input',e=>{const c=parseCoord(e.target.value);if(c){$('#a-lat').value=c.lat;$('#a-lng').value=c.lng}});
 $('#a-gps').addEventListener('click',()=>{try{navigator.geolocation.getCurrentPosition(p=>{$('#a-lat').value=p.coords.latitude.toFixed(5);$('#a-lng').value=p.coords.longitude.toFixed(5)},()=>alert2('現在地を取得できませんでした。座標を直接入力してください。'))}catch(e){alert2('この環境では現在地を使えません。座標を入力してください。')}});
-let dupWarned='';
-function alert2(m){const b=$('#a-save');const o=b.textContent;b.textContent=m;setTimeout(()=>b.textContent=o,2500)}
-$('#a-save').addEventListener('click',()=>{
+function alert2(m){$('#a-msg').textContent=m}
+$('#a-pick').addEventListener('click',()=>startPick('追加する店の位置を、地図をタップして決めてください',(lat,lng)=>{
+  $('#a-lat').value=lat.toFixed(5);$('#a-lng').value=lng.toFixed(5);go('add')}));
+$('#pickcancel').addEventListener('click',()=>{endPick()});
+['#a-name','#a-lat','#a-lng','#a-url'].forEach(x=>$(x).addEventListener('input',()=>{$('#a-msg').textContent=''}));
+$('#a-msg').addEventListener('click',e=>{if(e.target.id==='a-force')addShop(true)});
+$('#a-save').addEventListener('click',()=>addShop(false));
+function addShop(force){
   const name=$('#a-name').value.trim(),lat=parseFloat($('#a-lat').value),lng=parseFloat($('#a-lng').value);
   if(!name){alert2('店名を入力してください');return}
-  if(isNaN(lat)||isNaN(lng)){alert2('座標が必要です（URLを貼るか緯度・経度を入力）');return}
-  const key=name+'|'+lat+'|'+lng,d=dupOf(lat,lng,name);
-  if(d&&dupWarned!==key){dupWarned=key;alert2('近くに「'+d.name+'」が登録済みです。別の店ならもう一度押してください');return}
-  dupWarned='';
+  if(isNaN(lat)||isNaN(lng)){alert2('座標が必要です（URLを貼る、緯度・経度を入力、または「地図で位置を選ぶ」）');return}
+  const d=dupOf(lat,lng,name);
+  if(d&&!force){
+    $('#a-msg').innerHTML=`近くに「${esc(d.name)}」が登録済みです。同じ店ではありませんか？<div class="btns"><button class="btn g" data-open="${d.id}">その店を開く</button><button class="btn" id="a-force">別の店として追加</button></div>`;
+    return}
+  $('#a-msg').textContent='';
   const s={id:uid(),name,area:$('#a-area').value.trim(),lat,lng,genre:$('#a-genre').value,status:$('#a-status').value,rec:$('#a-rec').checked,visits:[],friends:[]};
   shops.push(s);save();
   ['#a-name','#a-area','#a-url','#a-lat','#a-lng'].forEach(x=>$(x).value='');$('#a-rec').checked=false;
-  sel=s.id;go('map');refresh();showCard();
-  if(s.status==='visited')openDetail(s.id);
-});
+  sel=null;go('map');refresh();toast('「'+s.name+'」を追加しました');
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
 
 // data tab buttons (delegated, since the tab is re-rendered)
 $('#v-data').addEventListener('click',e=>{
