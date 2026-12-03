@@ -329,9 +329,7 @@ function openDetail(id){
   $('#mbody').innerHTML=`<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-size:18px">${esc(s.name)}</h2><button class="btn g" data-close>✕</button></div>
   <div class="sub">${esc(s.area)}・${esc(s.genre)}　<span class="stars">${stars(avg(s))}</span></div>
   <div class="btns"><button class="btn ${s.rec?'':'g'}" data-rec="${s.id}">${s.rec?'⭐ オススメ中':'☆ オススメにする'}</button><button class="btn g" data-move="${s.id}">📍 場所を修正</button><a class="btn g" style="text-decoration:none" href="${gm(s)}" target="_blank" rel="noopener">Googleマップ</a></div>
-  <h2>👥 友達が行った</h2>${s.friends.length?s.friends.map((f,i)=>`<div class="vis" style="border-color:#1f6feb"><b>${esc(f.name)}</b> <span class="stars">${stars(+f.rating)}</span> <a href="#" data-delfriend="${s.id}|${i}" style="float:right;color:#b00;font-size:12px;text-decoration:none">削除</a>${f.memo?'<br><span class="sub">'+esc(f.memo)+'</span>':''}</div>`).join(''):'<p class="note">まだ友達の記録がありません。</p>'}
-  <div style="display:flex;gap:6px"><input id="f-n" list="f-list" placeholder="友達の名前" style="flex:1"><select id="f-r" style="width:92px"><option value="0">評価なし</option><option value="5">★5</option><option value="4">★4</option><option value="3">★3</option><option value="2">★2</option><option value="1">★1</option></select></div><datalist id="f-list">${friendNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-  <input id="f-m" placeholder="友達の感想・食べたメニュー（任意）"><button class="btn g" data-addfriend="${s.id}">友達が行ったと記録</button>
+  ${s.friends.length?'<h2>👥 友達が行った</h2>'+s.friends.map((f,i)=>`<div class="vis" style="border-color:#1f6feb"><b>${esc(f.name)}</b> <span class="stars">${stars(+f.rating)}</span><a href="#" data-delfriend="${s.id}|${i}" style="float:right;color:#b00;font-size:12px;text-decoration:none">削除</a>${f.memo?'<br><span class="sub">'+esc(f.memo)+'</span>':''}</div>`).join(''):''}
   <h2>来店履歴</h2>${vs.length?vs.map(v=>`<div class="vis"><b>${esc(v.d)}</b> <span class="stars">${stars(+v.rating)}</span><br>${esc(v.menu)}${v.memo?'<br><span class="sub">'+esc(v.memo)+'</span>':''}</div>`).join(''):'<p class="note">まだ記録がありません。</p>'}
   <h2>訪問を記録</h2>
   <label>日付</label><input type="date" id="v-d" value="${today()}">
@@ -413,9 +411,9 @@ function addShop(force){
   const s={id:uid(),name,area:$('#a-area').value.trim(),lat,lng,genre:$('#a-genre').value,status:$('#a-status').value,rec:$('#a-rec').checked,visits:[],friends:[]};
   shops.push(s);save();
   ['#a-name','#a-area','#a-url','#a-lat','#a-lng'].forEach(x=>$(x).value='');$('#a-rec').checked=false;
-  sel=null;go('map');refresh();toast('「'+s.name+'」を追加しました');
+  backToMap('「'+s.name+'」を追加しました');
 }
-function backToMap(msg){closeModal();sel=null;$('#card').classList.remove('on');go('map');refresh();toast(msg)}
+function backToMap(msg){closeModal();filter='all';sel=null;$('#card').classList.remove('on');go('map');drawChips();refresh();toast(msg);setTimeout(()=>{if(lmap){lmap.invalidateSize();fitL();drawL()}},150)}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2800)}
 
 // data tab buttons (delegated, since the tab is re-rendered)
