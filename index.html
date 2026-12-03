@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NO RAMEN NO LIFE</title>
+<style>
+:root{--red:#c8321e;--ink:#2b211c;--cream:#fbf4e8;--card:#fff;--line:#e8dccb;--gold:#e0a100;--mute:#8a7d72}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:720px;margin:0 auto;position:relative}
+header{background:var(--red);color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:16px;margin:0;letter-spacing:.06em}
+header small{opacity:.85;font-size:11px}
+main{flex:1;min-height:0;position:relative;overflow:hidden}
+section{display:none;height:100%;overflow:auto;padding:12px}
+section.on{display:block}
+#v-map{padding:0;position:relative}
+#v-map.on{display:block}
+nav{display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:8px 0 7px;font-size:11px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button b{font-size:18px;font-weight:400}
+nav button.on{color:var(--red);font-weight:700}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:rgba(251,244,232,.93);position:absolute;top:0;left:0;right:0;z-index:2}
+.chip{white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-size:12px;color:var(--ink)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+#svg{width:100%;height:100%;display:block;touch-action:none;background:#f4ead9;cursor:grab}
+.zoom{position:absolute;right:10px;top:56px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:18px}
+.lab{font-size:11px;fill:var(--ink);paint-order:stroke;stroke:#f4ead9;stroke-width:3px;pointer-events:none}
+.area{font-size:22px;font-weight:700;fill:#d9c8ac;pointer-events:none}
+.sheet{position:absolute;left:10px;right:10px;bottom:10px;background:#fff;border-radius:14px;box-shadow:0 4px 18px rgba(0,0,0,.2);padding:12px 14px;z-index:3;display:none}
+.sheet.on{display:block}
+.row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.row h3{margin:0 0 3px;font-size:15px}
+.sub{font-size:12px;color:var(--mute)}
+.badge{display:inline-block;font-size:10px;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:middle;color:#fff}
+.b-rec{background:var(--gold)}.b-want{background:#999}.b-vis{background:var(--red)}
+.stars{color:var(--gold);letter-spacing:1px;white-space:nowrap}
+input,select,textarea{width:100%;font:inherit;font-size:14px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;margin:3px 0 10px}
+label{font-size:12px;color:var(--mute)}
+.btn{border:0;background:var(--red);color:#fff;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700}
+.btn.g{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.d{background:#fff;color:#b00;border:1px solid #e5b5b0}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.modal{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:10;display:none;align-items:flex-end}
+.modal.on{display:flex}
+.modal>div{background:var(--cream);width:100%;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+.vis{border-left:3px solid var(--red);padding:2px 0 2px 10px;margin:8px 0;font-size:13px}
+.stamps{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+.st{aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:9px;line-height:1.15;padding:3px;border:2px dashed #cdbfa8;color:#cdbfa8}
+.st.on{border:3px solid var(--red);color:var(--red);font-weight:700;transform:rotate(-8deg);background:#fff}
+.bar{height:8px;background:#eadfcb;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
+h2{font-size:15px;margin:14px 0 6px}
+.note{font-size:11px;color:var(--mute);line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>🍜 NO RAMEN NO LIFE</h1><small id="hcount"></small></header>
+  <main>
+    <section id="v-map" class="on">
+      <div class="chips" id="mapchips"></div>
+      <svg id="svg"></svg>
+      <div class="zoom"><button data-z="1.5">＋</button><button data-z="0.67">－</button><button data-z="fit">◎</button></div>
+      <div class="sheet" id="card"></div>
+    </section>
+    <section id="v-list">
+      <input id="q" placeholder="店名・エリア・メニューで検索">
+      <div style="display:flex;gap:6px">
+        <select id="gsel" style="margin-top:0"></select>
+        <select id="ssel" style="margin-top:0"><option value="new">新しい順</option><option value="rate">評価が高い順</option><option value="name">店名順</option></select>
+      </div>
+      <div class="chips" id="listchips" style="position:static;padding:0 0 8px;background:none"></div>
+      <div id="list"></div>
+    </section>
+    <section id="v-stamp"></section>
+    <section id="v-add">
+      <h2 style="margin-top:0">お店を追加</h2>
+      <label>店名 *</label><input id="a-name" placeholder="例：〇〇ラーメン">
+      <label>エリア</label><input id="a-area" placeholder="例：亀岡 / 京都駅 / 大津">
+      <label>ジャンル</label><select id="a-genre"></select>
+      <label>状態</label><select id="a-status"><option value="visited">行った</option><option value="want">行きたい</option></select>
+      <label>Googleマップの共有URL または「緯度,経度」</label>
+      <input id="a-url" placeholder="https://www.google.com/maps/...@35.01,135.58 など">
+      <div style="display:flex;gap:8px"><div style="flex:1"><label>緯度</label><input id="a-lat" inputmode="decimal"></div><div style="flex:1"><label>経度</label><input id="a-lng" inputmode="decimal"></div></div>
+      <label><input type="checkbox" id="a-rec" style="width:auto;margin:0 6px 0 0">オススメ店にする</label>
+      <div class="btns"><button class="btn" id="a-save">追加する</button><button class="btn g" id="a-gps">📍 現在地を入れる</button></div>
+      <p class="note">PCのGoogleマップで店を開き、アドレスバーのURL（@35.01…,135.58…の部分）を貼ると座標が自動で入ります。スマホの短縮URL（maps.app.goo.gl）は座標を読めないので、長いURLか座標を直接入力してください。</p>
+    </section>
+    <section id="v-data"></section>
+    <div class="modal" id="modal"><div id="mbody"></div></div>
+  </main>
+  <nav id="nav">
+    <button data-v="map" class="on"><b>🗺</b>マップ</button>
+    <button data-v="list"><b>📋</b>一覧</button>
+    <button data-v="stamp"><b>💮</b>スタンプ</button>
+    <button data-v="add"><b>＋</b>追加</button>
+    <button data-v="data"><b>📊</b>記録</button>
+  </nav>
+</div>
+<script>
+const KEY='nrnl_v1';
+const GENRES=['醤油','味噌','塩','豚骨','家系','二郎系','油そば・まぜそば','つけ麺','担々麺','その他'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+function sample(){return[
+ {id:uid(),name:'サンプル醤油食堂',area:'亀岡',lat:35.0127,lng:135.5805,genre:'醤油',status:'visited',rec:true,sample:true,visits:[{d:'2026-11-03',menu:'醤油ラーメン 大',rating:5,memo:'スープが澄んでいて最高'}]},
+ {id:uid(),name:'サンプル二郎',area:'京都駅',lat:34.9858,lng:135.7588,genre:'二郎系',status:'visited',rec:false,sample:true,visits:[{d:'2026-10-12',menu:'小ラーメン',rating:4,memo:'ニンニク多め'}]},
+ {id:uid(),name:'サンプル油そば',area:'京都駅',lat:34.9902,lng:135.7500,genre:'油そば・まぜそば',status:'want',rec:false,sample:true,visits:[]},
+ {id:uid(),name:'サンプルつけ麺',area:'大津',lat:35.0045,lng:135.8686,genre:'つけ麺',status:'visited',rec:true,sample:true,visits:[{d:'2026-09-20',menu:'特製つけ麺',rating:5,memo:'麺が太くてもちもち'}]}
+];}
+let shops;
+try{const s=localStorage.getItem(KEY);shops=s?JSON.parse(s):sample()}catch(e){shops=sample()}
+shops.forEach(s=>{s.friends=s.friends||[];s.visits=s.visits||[]});
+const friendNames=()=>[...new Set(shops.flatMap(s=>s.friends.map(f=>f.name)))].sort();
+const friendLine=s=>s.friends.length?'👥 '+s.friends.map(f=>esc(f.name)).join('・'):'';
+const near=(a,b)=>Math.abs(a.lat-b.lat)<0.0015&&Math.abs(a.lng-b.lng)<0.0015;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(shops))}catch(e){}};
+
+const avg=s=>{const r=s.visits.map(v=>+v.rating).filter(Boolean);return r.length?r.reduce((a,b)=>a+b,0)/r.length:0};
+const last=s=>s.visits.map(v=>v.d).sort().pop()||'';
+const stars=n=>n?'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n)):'';
+const gm=s=>`https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`;
+const isVisited=s=>s.status==='visited';
+
+let view='map',filter='all',sel=null;
+let tx=0,ty=0,sc=100;
+
+function filtered(extra){
+  return shops.filter(s=>filter==='all'||(filter==='visited'&&isVisited(s))||(filter==='want'&&!isVisited(s))||(filter==='rec'&&s.rec)||(filter==='friend'&&s.friends.length)||(filter==='todo'&&s.friends.length&&!isVisited(s)));
+}
+function chipsHTML(){
+  const c=[['all','すべて'],['visited','行った'],['want','行きたい'],['rec','⭐オススメ'],['friend','👥友達が行った'],['todo','👥未訪問']];
+  return c.map(([k,l])=>`<button class="chip ${filter===k?'on':''}" data-f="${k}">${l}</button>`).join('');
+}
+function setFilter(f){filter=f;drawChips();drawMap();drawList()}
+function drawChips(){$('#mapchips').innerHTML=chipsHTML();$('#listchips').innerHTML=chipsHTML()}
+
+/* ---------- map ---------- */
+const P=s=>({x:(s.lng-135.6)*0.819*1000,y:-(s.lat-35)*1000});
+function fit(){
+  const list=filtered();const svg=$('#svg');const r=svg.getBoundingClientRect();
+  if(!list.length||!r.width)return;
+  const ps=list.map(P);
+  const x0=Math.min(...ps.map(p=>p.x)),x1=Math.max(...ps.map(p=>p.x)),y0=Math.min(...ps.map(p=>p.y)),y1=Math.max(...ps.map(p=>p.y));
+  const dx=Math.max(x1-x0,1),dy=Math.max(y1-y0,1);
+  sc=Math.min(r.width/(dx*1.4),(r.height-120)/(dy*1.4),500);
+  if(list.length===1)sc=200;
+  tx=r.width/2-(x0+x1)/2*sc;ty=(r.height-40)/2+30-(y0+y1)/2*sc;
+}
+function zoomAt(f,cx,cy){const n=Math.min(Math.max(sc*f,1),3000);f=n/sc;tx=cx-(cx-tx)*f;ty=cy-(cy-ty)*f;sc=n}
+function drawMap(){
+  if(view!=='map')return;
+  const svg=$('#svg');const r=svg.getBoundingClientRect();const W=r.width,H=r.height;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  let h='';
+  // grid every 0.05deg lat
+  const step=0.05*1000*sc;
+  if(step>25){
+    const ox=((tx%step)+step)%step,oy=((ty%step)+step)%step;
+    for(let x=ox;x<W;x+=step)h+=`<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="#eadcc2" stroke-width="1"/>`;
+    for(let y=oy;y<H;y+=step)h+=`<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="#eadcc2" stroke-width="1"/>`;
+  }
+  const list=filtered();
+  // area labels
+  const areas={};
+  list.forEach(s=>{if(!s.area)return;const p=P(s);(areas[s.area]=areas[s.area]||[]).push(p)});
+  Object.entries(areas).forEach(([a,ps])=>{
+    const cx=ps.reduce((t,p)=>t+p.x,0)/ps.length*sc+tx,cy=ps.reduce((t,p)=>t+p.y,0)/ps.length*sc+ty;
+    h+=`<text class="area" x="${cx}" y="${cy-30}" text-anchor="middle">${esc(a)}</text>`;
+  });
+  list.forEach(s=>{
+    const p=P(s),X=p.x*sc+tx,Y=p.y*sc+ty;
+    if(X<-40||X>W+40||Y<-40||Y>H+40)return;
+    const on=sel===s.id,rad=on?15:12,fill=isVisited(s)?'#d9381e':'#8f8f8f';
+    h+=`<g data-id="${s.id}" style="cursor:pointer"><circle cx="${X}" cy="${Y}" r="${rad}" fill="${fill}" stroke="${s.rec?'#e0a100':'#fff'}" stroke-width="${s.rec?4:2.5}"/>`+
+       `<text x="${X}" y="${Y+4}" text-anchor="middle" font-size="11" fill="#fff" font-weight="700" pointer-events="none">${s.rec?'★':(s.visits.length||'')}</text>`+
+       (s.friends.length?`<circle cx="${X+rad*0.8}" cy="${Y-rad*0.8}" r="8" fill="#1f6feb" stroke="#fff" stroke-width="2"/><text x="${X+rad*0.8}" y="${Y-rad*0.8+3.5}" text-anchor="middle" font-size="10" fill="#fff" font-weight="700" pointer-events="none">${s.friends.length}</text>`:'')+
+       `<text class="lab" x="${X}" y="${Y+rad+13}" text-anchor="middle">${esc(s.name.length>9?s.name.slice(0,9)+'…':s.name)}</text></g>`;
+  });
+  // scale bar (1km ≈ 0.009deg lat = 9 units)
+  const km=9*sc;h+=`<g transform="translate(14,${H-18})"><rect width="${km}" height="4" fill="#2b211c"/><text y="-4" font-size="10" fill="#2b211c">1km</text></g>`;
+  h+=`<text x="${W-8}" y="${H-6}" text-anchor="end" font-size="9" fill="#a89880">簡易マップ（地図タイルなし）</text>`;
+  svg.innerHTML=h;
+}
+let drag=null,moved=false;
+const svgEl=$('#svg');
+svgEl.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,tx,ty};moved=false});
+window.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)moved=true;if(moved){tx=drag.tx+dx;ty=drag.ty+dy;drawMap()}});
+window.addEventListener('pointerup',()=>{drag=null});
+svgEl.addEventListener('click',e=>{
+  if(moved)return;
+  const g=e.target.closest('[data-id]');
+  if(g){sel=g.dataset.id;showCard();drawMap()}else{sel=null;$('#card').classList.remove('on');drawMap()}
+});
+svgEl.addEventListener('wheel',e=>{e.preventDefault();const r=svgEl.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:0.83,e.clientX-r.left,e.clientY-r.top);drawMap()},{passive:false});
+document.querySelector('.zoom').addEventListener('click',e=>{
+  const z=e.target.dataset.z;if(!z)return;const r=svgEl.getBoundingClientRect();
+  if(z==='fit')fit();else zoomAt(+z,r.width/2,r.height/2);drawMap();
+});
+function showCard(){
+  const s=shops.find(x=>x.id===sel);const c=$('#card');
+  if(!s){c.classList.remove('on');return}
+  c.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:start;gap:8px"><div><b style="font-size:16px">${esc(s.name)}</b>${s.rec?'<span class="badge b-rec">オススメ</span>':''}<div class="sub">${esc(s.area)}・${esc(s.genre)}・${isVisited(s)?s.visits.length+'回訪問':'行きたい'}</div>
+  <div class="stars">${stars(avg(s))}</div><div class="sub">${s.visits.length?esc(s.visits[s.visits.length-1].menu||''):''}</div><div class="sub" style="color:#1f6feb">${friendLine(s)}</div></div>
+  <div class="btns" style="margin:0;flex-direction:column"><button class="btn" data-open="${s.id}">詳細・記録</button><a class="btn g" style="text-decoration:none;text-align:center" href="${gm(s)}" target="_blank" rel="noopener">経路</a></div></div>`;
+  c.classList.add('on');
+}
+
+/* ---------- list ---------- */
+function drawList(){
+  const q=$('#q').value.trim().toLowerCase(),g=$('#gsel').value,so=$('#ssel').value;
+  let l=filtered().filter(s=>(!g||s.genre===g)&&(!q||(s.name+s.area+s.visits.map(v=>v.menu+v.memo).join('')).toLowerCase().includes(q)));
+  l.sort((a,b)=>so==='rate'?avg(b)-avg(a):so==='name'?a.name.localeCompare(b.name,'ja'):last(b).localeCompare(last(a)));
+  $('#list').innerHTML=l.length?l.map(s=>`<div class="row" data-open="${s.id}"><div><h3>${esc(s.name)}${s.rec?'<span class="badge b-rec">オススメ</span>':''}<span class="badge ${isVisited(s)?'b-vis':'b-want'}">${isVisited(s)?'行った':'行きたい'}</span></h3><div class="sub">${esc(s.area)}・${esc(s.genre)}${last(s)?'・最終 '+last(s):''}</div>${s.visits.length?`<div class="sub">${esc(s.visits[s.visits.length-1].menu||'')}</div>`:''}${s.friends.length?`<div class="sub" style="color:#1f6feb">${friendLine(s)}</div>`:''}</div><div style="text-align:right"><div class="stars">${stars(avg(s))}</div><div class="sub">${s.visits.length?s.visits.length+'回':''}</div></div></div>`).join(''):'<p class="note">該当するお店がありません。</p>';
+}
+
+/* ---------- stamps ---------- */
+const RANKS=[[0,'ラーメン見習い'],[5,'ラーメン常連'],[10,'ラーメン通'],[20,'ラーメン博士'],[50,'ラーメン殿堂入り']];
+function drawStamp(){
+  const v=shops.filter(isVisited);const n=v.length;
+  let rank=RANKS[0],next=null;RANKS.forEach((r,i)=>{if(n>=r[0]){rank=r;next=RANKS[i+1]||null}});
+  const slots=Math.max(10,Math.ceil((n+1)/5)*5);
+  let h=`<div style="text-align:center"><div class="sub">現在のランク</div><div style="font-size:22px;font-weight:800;color:var(--red)">${rank[1]}</div><div class="sub">${n}軒制覇${next?`　次のランクまであと${next[0]-n}軒`:''}</div>${next?`<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100,(n-rank[0])/(next[0]-rank[0])*100)}%"></i></div>`:''}</div><div class="stamps">`;
+  const vs=v.slice().sort((a,b)=>(last(a)||'9').localeCompare(last(b)||'9'));
+  for(let i=0;i<slots;i++){const s=vs[i];h+=s?`<div class="st on" data-open="${s.id}">${esc(s.name.slice(0,8))}</div>`:`<div class="st">${i+1}</div>`}
+  h+=`</div><p class="note">「行った」にしたお店が自動でスタンプになります。</p>`;
+  $('#v-stamp').innerHTML=h;
+}
+
+/* ---------- data / stats ---------- */
+function drawData(){
+  const v=shops.filter(isVisited);const rs=v.flatMap(s=>s.visits.map(x=>+x.rating).filter(Boolean));
+  const total=shops.reduce((t,s)=>t+s.visits.length,0);
+  const gc={};v.forEach(s=>gc[s.genre]=(gc[s.genre]||0)+1);
+  const mx=Math.max(1,...Object.values(gc));
+  let h=`<h2 style="margin-top:0">サマリー</h2><div class="row"><div>訪問店数 <b>${v.length}</b>軒　延べ <b>${total}</b>回<br>平均評価 <b>${rs.length?(rs.reduce((a,b)=>a+b,0)/rs.length).toFixed(1):'-'}</b>　行きたい <b>${shops.length-v.length}</b>軒</div></div>`;
+  h+='<h2>ジャンル別</h2>'+(Object.keys(gc).length?Object.entries(gc).sort((a,b)=>b[1]-a[1]).map(([k,c])=>`<div style="font-size:12px;margin:6px 0">${esc(k)}　${c}軒<div class="bar"><i style="width:${c/mx*100}%"></i></div></div>`).join(''):'<p class="note">まだデータがありません。</p>');
+  const fn=friendNames();
+  h+=`<h2>👥 友達</h2>`+(fn.length?fn.map(n=>`<div class="row" style="padding:8px 12px"><span>${esc(n)}</span><span class="sub">${shops.filter(s=>s.friends.some(f=>f.name===n)).length}軒</span></div>`).join(''):'<p class="note">お店の詳細画面から「友達が行った」を記録できます。</p>')+
+  `<h3 style="font-size:13px;margin:12px 0 4px">友達のバックアップを取り込む</h3><input id="f-imp-n" placeholder="友達の名前"><textarea id="f-imp-j" rows="3" placeholder="友達が「記録」タブで書き出したテキストを貼る"></textarea><button class="btn g" id="f-imp">取り込む</button><p class="note">友達が行った店が自動で追加され、すでにある店には友達マークが付きます。友達のデータは友達の名前で保存され、あなたの訪問記録は変わりません。</p>`;
+  h+=`<h2>オススメ一覧をコピー</h2><button class="btn" id="d-share">コピーする</button><p class="note">SNSやLINEに貼れるテキストを作ります。</p>
+  <h2>バックアップ</h2><textarea id="d-json" rows="5" placeholder="ここにバックアップを貼って「読み込む」"></textarea>
+  <div class="btns"><button class="btn g" id="d-exp">書き出す</button><button class="btn g" id="d-imp">読み込む</button><button class="btn d" id="d-sample">サンプル削除</button></div>
+  <p class="note">データはこのブラウザ内に保存されます。端末を変える前に必ず書き出してバックアップしてください。</p>`;
+  $('#v-data').innerHTML=h;
+}
+function copyText(t,done){
+  const fb=()=>{const ta=$('#d-json');if(ta){ta.value=t;ta.select();try{document.execCommand('copy')}catch(e){}}};
+  try{navigator.clipboard.writeText(t).then(done,()=>{fb();done()})}catch(e){fb();done()}
+}
+
+/* ---------- detail modal ---------- */
+function openDetail(id){
+  const s=shops.find(x=>x.id===id);if(!s)return;
+  const vs=s.visits.slice().sort((a,b)=>b.d.localeCompare(a.d));
+  $('#mbody').innerHTML=`<div style="display:flex;justify-content:space-between"><h2 style="margin:0;font-size:18px">${esc(s.name)}</h2><button class="btn g" data-close>✕</button></div>
+  <div class="sub">${esc(s.area)}・${esc(s.genre)}　<span class="stars">${stars(avg(s))}</span></div>
+  <div class="btns"><button class="btn ${s.rec?'':'g'}" data-rec="${s.id}">${s.rec?'⭐ オススメ中':'☆ オススメにする'}</button><a class="btn g" style="text-decoration:none" href="${gm(s)}" target="_blank" rel="noopener">Googleマップ</a></div>
+  <h2>👥 友達が行った</h2>${s.friends.length?s.friends.map((f,i)=>`<div class="vis" style="border-color:#1f6feb"><b>${esc(f.name)}</b> <span class="stars">${stars(+f.rating)}</span> <a href="#" data-delfriend="${s.id}|${i}" style="float:right;color:#b00;font-size:12px;text-decoration:none">削除</a>${f.memo?'<br><span class="sub">'+esc(f.memo)+'</span>':''}</div>`).join(''):'<p class="note">まだ友達の記録がありません。</p>'}
+  <div style="display:flex;gap:6px"><input id="f-n" list="f-list" placeholder="友達の名前" style="flex:1"><select id="f-r" style="width:92px"><option value="0">評価なし</option><option value="5">★5</option><option value="4">★4</option><option value="3">★3</option><option value="2">★2</option><option value="1">★1</option></select></div><datalist id="f-list">${friendNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+  <input id="f-m" placeholder="友達の感想・食べたメニュー（任意）"><button class="btn g" data-addfriend="${s.id}">友達が行ったと記録</button>
+  <h2>来店履歴</h2>${vs.length?vs.map(v=>`<div class="vis"><b>${esc(v.d)}</b> <span class="stars">${stars(+v.rating)}</span><br>${esc(v.menu)}${v.memo?'<br><span class="sub">'+esc(v.memo)+'</span>':''}</div>`).join(''):'<p class="note">まだ記録がありません。</p>'}
+  <h2>訪問を記録</h2>
+  <label>日付</label><input type="date" id="v-d" value="${today()}">
+  <label>食べたメニュー</label><input id="v-m" placeholder="例：醤油ラーメン 大盛り">
+  <label>評価</label><select id="v-r"><option value="5">★★★★★ 最高</option><option value="4">★★★★ 良い</option><option value="3" selected>★★★ 普通</option><option value="2">★★ いまいち</option><option value="1">★ もう行かない</option></select>
+  <label>メモ</label><textarea id="v-n" rows="2" placeholder="スープ・麺・また行きたいか"></textarea>
+  <div class="btns"><button class="btn" data-addvisit="${s.id}">記録する</button><button class="btn d" data-del="${s.id}">店を削除</button></div>`;
+  $('#modal').classList.add('on');
+}
+const closeModal=()=>$('#modal').classList.remove('on');
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target;
+  const nb=t.closest('#nav button');if(nb){go(nb.dataset.v);return}
+  const f=t.closest('[data-f]');if(f){setFilter(f.dataset.f);return}
+  const o=t.closest('[data-open]');if(o){openDetail(o.dataset.open);return}
+  if(t.closest('[data-close]')||t===$('#modal')){closeModal();return}
+  const r=t.closest('[data-rec]');if(r){const s=shops.find(x=>x.id===r.dataset.rec);s.rec=!s.rec;save();openDetail(s.id);refresh();return}
+  const av=t.closest('[data-addvisit]');if(av){
+    const s=shops.find(x=>x.id===av.dataset.addvisit);
+    s.visits.push({d:$('#v-d').value||today(),menu:$('#v-m').value.trim(),rating:+$('#v-r').value,memo:$('#v-n').value.trim()});
+    s.status='visited';save();openDetail(s.id);refresh();return}
+  const af=t.closest('[data-addfriend]');if(af){
+    const s=shops.find(x=>x.id===af.dataset.addfriend),n=$('#f-n').value.trim();
+    if(!n){$('#f-n').focus();return}
+    s.friends=s.friends.filter(f=>f.name!==n);
+    s.friends.push({name:n,memo:$('#f-m').value.trim(),rating:+$('#f-r').value});
+    save();openDetail(s.id);refresh();return}
+  const df=t.closest('[data-delfriend]');if(df){e.preventDefault();
+    const [id,i]=df.dataset.delfriend.split('|');const s=shops.find(x=>x.id===id);s.friends.splice(+i,1);save();openDetail(id);refresh();return}
+  const d=t.closest('[data-del]');if(d){
+    if(d.dataset.arm!=='1'){d.dataset.arm='1';d.textContent='もう一度押すと削除';return}
+    shops=shops.filter(x=>x.id!==d.dataset.del);sel=null;$('#card').classList.remove('on');save();closeModal();refresh();return}
+});
+function go(v){
+  view=v;
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  if(v==='map'){requestAnimationFrame(()=>{fit();drawMap()})}
+  if(v==='list')drawList();if(v==='stamp')drawStamp();if(v==='data')drawData();
+}
+function refresh(){$('#hcount').textContent=`${shops.filter(isVisited).length}軒制覇`;drawChips();drawMap();drawList();showCard();if(view==='stamp')drawStamp();if(view==='data')drawData()}
+
+// list controls
+$('#gsel').innerHTML='<option value="">全ジャンル</option>'+GENRES.map(g=>`<option>${g}</option>`).join('');
+$('#a-genre').innerHTML=GENRES.map(g=>`<option>${g}</option>`).join('');
+['#q','#gsel','#ssel'].forEach(s=>$(s).addEventListener('input',drawList));
+
+// add form
+function parseCoord(u){
+  let m=u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/)||u.match(/[?&](?:q|ll|query)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/)||u.match(/^\s*(-?\d+\.\d+)\s*[,，\s]\s*(-?\d+\.\d+)\s*$/);
+  return m?{lat:+m[1],lng:+m[2]}:null;
+}
+$('#a-url').addEventListener('input',e=>{const c=parseCoord(e.target.value);if(c){$('#a-lat').value=c.lat;$('#a-lng').value=c.lng}});
+$('#a-gps').addEventListener('click',()=>{try{navigator.geolocation.getCurrentPosition(p=>{$('#a-lat').value=p.coords.latitude.toFixed(5);$('#a-lng').value=p.coords.longitude.toFixed(5)},()=>alert2('現在地を取得できませんでした。座標を直接入力してください。'))}catch(e){alert2('この環境では現在地を使えません。座標を入力してください。')}});
+function alert2(m){const b=$('#a-save');const o=b.textContent;b.textContent=m;setTimeout(()=>b.textContent=o,2500)}
+$('#a-save').addEventListener('click',()=>{
+  const name=$('#a-name').value.trim(),lat=parseFloat($('#a-lat').value),lng=parseFloat($('#a-lng').value);
+  if(!name){alert2('店名を入力してください');return}
+  if(isNaN(lat)||isNaN(lng)){alert2('座標が必要です（URLを貼るか緯度・経度を入力）');return}
+  const s={id:uid(),name,area:$('#a-area').value.trim(),lat,lng,genre:$('#a-genre').value,status:$('#a-status').value,rec:$('#a-rec').checked,visits:[],friends:[]};
+  shops.push(s);save();
+  ['#a-name','#a-area','#a-url','#a-lat','#a-lng'].forEach(x=>$(x).value='');$('#a-rec').checked=false;
+  sel=s.id;go('map');refresh();showCard();
+  if(s.status==='visited')openDetail(s.id);
+});
+
+// data tab buttons (delegated, since the tab is re-rendered)
+$('#v-data').addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='d-share'){
+    const rec=shops.filter(s=>s.rec);
+    const t='🍜 オススメのラーメン店\n'+(rec.length?rec.map(s=>`・${s.name}（${s.area}／${s.genre}）${avg(s)?stars(avg(s)):''}`).join('\n'):'（まだ登録がありません）');
+    copyText(t,()=>{e.target.textContent='コピーしました'});
+  }
+  if(id==='d-exp'){$('#d-json').value=JSON.stringify(shops);$('#d-json').select();copyText(JSON.stringify(shops),()=>{e.target.textContent='コピーしました'})}
+  if(id==='d-imp'){try{const a=JSON.parse($('#d-json').value);if(!Array.isArray(a))throw 0;shops=a;shops.forEach(s=>{s.friends=s.friends||[];s.visits=s.visits||[]});save();sel=null;refresh();e.target.textContent='読み込みました'}catch(x){e.target.textContent='形式が正しくありません'}}
+  if(id==='f-imp'){
+    const name=$('#f-imp-n').value.trim();
+    if(!name){e.target.textContent='名前を入れてください';return}
+    try{const a=JSON.parse($('#f-imp-j').value);if(!Array.isArray(a))throw 0;
+      let n=0;
+      a.filter(x=>x&&x.name&&!x.sample&&((x.visits&&x.visits.length)||x.status==='visited')).forEach(x=>{
+        let s=shops.find(t=>t.name===x.name||near(t,{lat:+x.lat,lng:+x.lng}));
+        if(!s){const lat=+x.lat,lng=+x.lng;if(isNaN(lat)||isNaN(lng))return;
+          s={id:uid(),name:x.name,area:x.area||'',lat,lng,genre:x.genre||'その他',status:'want',rec:false,visits:[],friends:[]};shops.push(s)}
+        const v=(x.visits||[]).slice().sort((p,q)=>(q.d||'').localeCompare(p.d||''))[0]||{};
+        s.friends=s.friends.filter(f=>f.name!==name);
+        s.friends.push({name,memo:v.memo||v.menu||'',rating:+v.rating||0});n++;
+      });
+      save();sel=null;refresh();e.target.textContent=n+'軒を取り込みました'
+    }catch(x){e.target.textContent='形式が正しくありません'}
+  }
+  if(id==='d-sample'){shops=shops.filter(s=>!s.sample);save();sel=null;$('#card').classList.remove('on');refresh()}
+});
+
+refresh();
+window.addEventListener('resize',()=>{if(view==='map'){fit();drawMap()}});
+setTimeout(()=>{fit();drawMap()},50);
+</script>
+</body>
+</html>
