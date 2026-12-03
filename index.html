@@ -4,7 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NO RAMEN NO LIFE</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
+#lmap{width:100%;height:100%;display:none;isolation:isolate}
+.ltip{font-size:11px;padding:1px 5px;background:rgba(255,255,255,.88);border:0;box-shadow:none;color:#2b211c}
+.ltip:before{display:none}
 :root{--red:#c8321e;--ink:#2b211c;--cream:#fbf4e8;--card:#fff;--line:#e8dccb;--gold:#e0a100;--mute:#8a7d72}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--cream);color:var(--ink);font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
@@ -61,8 +66,9 @@ h2{font-size:15px;margin:14px 0 6px}
   <main>
     <section id="v-map" class="on">
       <div class="chips" id="mapchips"></div>
+      <div id="lmap"></div>
       <svg id="svg"></svg>
-      <div class="zoom"><button data-z="1.5">＋</button><button data-z="0.67">－</button><button data-z="fit">◎</button></div>
+      <div class="zoom"><button data-z="1.5">＋</button><button data-z="0.67">－</button><button data-z="fit">◎</button><button data-z="gps">📍</button></div>
       <div class="sheet" id="card"></div>
     </section>
     <section id="v-list">
@@ -142,7 +148,41 @@ function drawChips(){$('#mapchips').innerHTML=chipsHTML();$('#listchips').innerH
 
 /* ---------- map ---------- */
 const P=s=>({x:(s.lng-135.6)*0.819*1000,y:-(s.lat-35)*1000});
+/* ---- real map (Leaflet + OpenStreetMap). Falls back to the simple SVG map if Leaflet can't load ---- */
+let lmap=null,layer=null,meDot=null;
+function initL(){
+  if(typeof L==='undefined'||lmap)return;
+  $('#svg').style.display='none';$('#lmap').style.display='block';
+  lmap=L.map('lmap',{zoomControl:false}).setView([35.0,135.6],11);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(lmap);
+  layer=L.layerGroup().addTo(lmap);
+  lmap.on('click',()=>{sel=null;$('#card').classList.remove('on');drawMap()});
+}
+function drawL(){
+  layer.clearLayers();
+  filtered().forEach(s=>{
+    const on=sel===s.id,fill=isVisited(s)?'#d9381e':'#8f8f8f',sz=on?34:28;
+    const html=`<div style="position:relative;width:${sz}px;height:${sz}px"><div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${fill};border:${s.rec?'4px solid #e0a100':'2.5px solid #fff'};box-shadow:0 1px 4px rgba(0,0,0,.4);color:#fff;font:700 12px/${sz-8}px sans-serif;text-align:center;box-sizing:border-box">${s.rec?'★':(s.visits.length||'')}</div>${s.friends.length?`<div style="position:absolute;right:-6px;top:-6px;width:18px;height:18px;border-radius:50%;background:#1f6feb;border:2px solid #fff;color:#fff;font:700 10px/14px sans-serif;text-align:center">${s.friends.length}</div>`:''}</div>`;
+    const m=L.marker([s.lat,s.lng],{icon:L.divIcon({html,className:'',iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]})}).addTo(layer);
+    m.bindTooltip(s.name.length>9?s.name.slice(0,9)+'…':s.name,{permanent:true,direction:'bottom',offset:[0,sz/2-4],className:'ltip'});
+    m.on('click',ev=>{L.DomEvent.stopPropagation(ev);sel=s.id;showCard();drawL()});
+  });
+}
+function fitL(){
+  const l=filtered();if(!l.length)return;
+  if(l.length===1)lmap.setView([l[0].lat,l[0].lng],15);
+  else lmap.fitBounds(l.map(s=>[s.lat,s.lng]),{padding:[50,50],maxZoom:16});
+}
+function gpsL(){
+  try{navigator.geolocation.getCurrentPosition(p=>{
+    const ll=[p.coords.latitude,p.coords.longitude];
+    if(meDot)meDot.remove();
+    meDot=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#1f6feb',fillOpacity:1}).addTo(lmap);
+    lmap.setView(ll,15);
+  },()=>{})}catch(e){}
+}
 function fit(){
+  if(lmap){fitL();return}
   const list=filtered();const svg=$('#svg');const r=svg.getBoundingClientRect();
   if(!list.length||!r.width)return;
   const ps=list.map(P);
@@ -155,6 +195,7 @@ function fit(){
 function zoomAt(f,cx,cy){const n=Math.min(Math.max(sc*f,1),3000);f=n/sc;tx=cx-(cx-tx)*f;ty=cy-(cy-ty)*f;sc=n}
 function drawMap(){
   if(view!=='map')return;
+  if(lmap){drawL();return}
   const svg=$('#svg');const r=svg.getBoundingClientRect();const W=r.width,H=r.height;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
   let h='';
@@ -199,7 +240,10 @@ svgEl.addEventListener('click',e=>{
 });
 svgEl.addEventListener('wheel',e=>{e.preventDefault();const r=svgEl.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:0.83,e.clientX-r.left,e.clientY-r.top);drawMap()},{passive:false});
 document.querySelector('.zoom').addEventListener('click',e=>{
-  const z=e.target.dataset.z;if(!z)return;const r=svgEl.getBoundingClientRect();
+  const z=e.target.dataset.z;if(!z)return;
+  if(lmap){if(z==='fit')fitL();else if(z==='gps')gpsL();else if(+z>1)lmap.zoomIn();else lmap.zoomOut();return}
+  if(z==='gps')return;
+  const r=svgEl.getBoundingClientRect();
   if(z==='fit')fit();else zoomAt(+z,r.width/2,r.height/2);drawMap();
 });
 function showCard(){
@@ -303,7 +347,7 @@ function go(v){
   view=v;
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(v==='map'){requestAnimationFrame(()=>{fit();drawMap()})}
+  if(v==='map'){requestAnimationFrame(()=>{initL();if(lmap)lmap.invalidateSize();fit();drawMap()})}
   if(v==='list')drawList();if(v==='stamp')drawStamp();if(v==='data')drawData();
 }
 function refresh(){$('#hcount').textContent=`${shops.filter(isVisited).length}軒制覇`;drawChips();drawMap();drawList();showCard();if(view==='stamp')drawStamp();if(view==='data')drawData()}
@@ -362,8 +406,8 @@ $('#v-data').addEventListener('click',e=>{
 });
 
 refresh();
-window.addEventListener('resize',()=>{if(view==='map'){fit();drawMap()}});
-setTimeout(()=>{fit();drawMap()},50);
+window.addEventListener('resize',()=>{if(view==='map'){if(lmap)lmap.invalidateSize();else{fit();drawMap()}}});
+setTimeout(()=>{initL();if(lmap)lmap.invalidateSize();fit();drawMap()},50);
 </script>
 </body>
 </html>
